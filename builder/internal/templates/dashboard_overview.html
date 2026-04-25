@@ -1,0 +1,50 @@
+{{template "dashboard_layout.html" .}}
+
+{{define "content"}}
+<div class="page-header">
+  <h1>{{if .Doc.Profile.Name}}Hey, {{firstName .Doc.Profile.Name}} 👋{{else}}Dashboard{{end}}</h1>
+  {{if .Doc.Profile.Title}}<p class="muted">{{.Doc.Profile.Title}}</p>{{end}}
+</div>
+
+{{if .NotInitialized}}
+<div class="card">
+  <p class="muted" style="margin-bottom:1rem">Your content repo has not been initialized yet.</p>
+  <button
+    class="btn-primary"
+    hx-post="/api/portfolio/initialize"
+    hx-target="#init-result"
+    hx-swap="outerHTML"
+  >Initialize content repo</button>
+  <div id="init-result"></div>
+</div>
+{{else}}
+<div class="stat-grid">
+  <div class="stat-card">
+    <span class="stat-value">{{len .Doc.Skills}}</span>
+    <span class="stat-label">Skills</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">{{len .Doc.ProjectRefs}}</span>
+    <span class="stat-label">Projects</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">{{len .Doc.Experience}}</span>
+    <span class="stat-label">Experience</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">{{len .Doc.Education}}</span>
+    <span class="stat-label">Education</span>
+  </div>
+</div>
+
+<div class="card meta-card">
+  <span class="meta-text">
+    Schema <code>{{.Doc.SchemaVersion}}</code>
+    · Last updated <code>{{formatTime .Doc.LastUpdatedAt}}</code>
+    {{if .Doc.LastCommitSha}}· <code>{{slice .Doc.LastCommitSha 0 7}}</code>{{end}}
+  </span>
+</div>
+{{end}}
+
+<div id="toast-area" class="toast-area"></div>
+{{end}}

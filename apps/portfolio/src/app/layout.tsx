@@ -1,0 +1,26 @@
+import type { Metadata } from "next";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: {
+    default: "Portfolio",
+    template: "%s · Portfolio",
+  },
+  description: "Software engineer portfolio",
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+  },
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body className="bg-gray-950 text-gray-100 antialiased">
+        {children}
+      </body>
+    </html>
+  );
+}

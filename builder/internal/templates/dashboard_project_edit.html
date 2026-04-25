@@ -1,0 +1,113 @@
+{{template "dashboard_layout.html" .}}
+
+{{define "content"}}
+<div class="page-header">
+  <a href="/dashboard/projects" class="back-link">← Projects</a>
+  <h1>{{if .IsNew}}New project{{else}}{{.Project.Title}}{{end}}</h1>
+</div>
+
+<form
+  {{if .IsNew}}
+    hx-post="/api/projects"
+  {{else}}
+    hx-put="/api/projects/{{.Project.Slug}}"
+  {{end}}
+  hx-target="#project-result"
+  hx-swap="innerHTML"
+  hx-indicator="#project-saving"
+  class="form-stack"
+>
+  <div class="form-row">
+    <div class="field">
+      <label for="title">Title</label>
+      <input id="title" name="title" type="text" value="{{.Project.Title}}" required placeholder="My Project">
+    </div>
+    <div class="field">
+      <label for="slug">Slug</label>
+      <input id="slug" name="slug" type="text" value="{{.Project.Slug}}" required
+        pattern="[a-z0-9-]+" placeholder="my-project"
+        {{if not .IsNew}}readonly{{end}}>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="description">Short description</label>
+    <input id="description" name="description" type="text" value="{{.Project.Description}}" placeholder="One sentence shown in the project list">
+  </div>
+
+  <div class="field">
+    <label for="longDescription">Long description</label>
+    <textarea id="longDescription" name="longDescription" rows="6" placeholder="Detailed write-up shown on the project page. Plain text, newlines respected.">{{.Project.LongDescription}}</textarea>
+  </div>
+
+  <div class="form-row">
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        {{range $s := .Statuses}}
+        <option value="{{$s}}" {{if eq $s $.Project.Status}}selected{{end}}>{{$s}}</option>
+        {{end}}
+      </select>
+    </div>
+    <div class="field">
+      <label for="order">Order</label>
+      <input id="order" name="order" type="number" value="{{.Project.Order}}" min="0">
+    </div>
+  </div>
+
+  <div class="field">
+    <label class="checkbox-label">
+      <input type="checkbox" name="featured" value="true" {{if .Project.Featured}}checked{{end}}>
+      Featured project
+    </label>
+  </div>
+
+  <div class="field">
+    <label for="techStack">Tech stack <span class="field-hint">comma-separated</span></label>
+    <input id="techStack" name="techStack" type="text" value="{{joinStrings .Project.TechStack}}" placeholder="Go, PostgreSQL, Docker">
+  </div>
+
+  <div class="form-row">
+    <div class="field">
+      <label for="githubUrl">GitHub URL</label>
+      <input id="githubUrl" name="githubUrl" type="url" value="{{.Project.GitHubURL}}" placeholder="https://github.com/...">
+    </div>
+    <div class="field">
+      <label for="liveUrl">Live URL</label>
+      <input id="liveUrl" name="liveUrl" type="url" value="{{.Project.LiveURL}}" placeholder="https://...">
+    </div>
+  </div>
+
+  <div class="form-row">
+    <div class="field">
+      <label for="startDate">Start date</label>
+      <input id="startDate" name="startDate" type="date" value="{{formatDateInput .Project.StartDate}}">
+    </div>
+    <div class="field">
+      <label for="endDate">End date <span class="field-hint">leave blank if ongoing</span></label>
+      <input id="endDate" name="endDate" type="date" value="{{formatDateInput .Project.EndDate}}">
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="highlights">Highlights <span class="field-hint">one per line</span></label>
+    <textarea id="highlights" name="highlights" rows="4" placeholder="Reduced latency by 40%&#10;Led a team of 3 engineers">{{joinLines .Project.Highlights}}</textarea>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn-primary">
+      {{if .IsNew}}Create project{{else}}Save changes{{end}}
+    </button>
+    <span id="project-saving" class="htmx-indicator saving-indicator">Saving…</span>
+    {{if not .IsNew}}
+    <button type="button" class="btn-danger"
+      hx-delete="/api/projects/{{.Project.Slug}}"
+      hx-confirm="Delete {{.Project.Title}}? This cannot be undone."
+      hx-target="body"
+      hx-push-url="/dashboard/projects">Delete project</button>
+    {{end}}
+  </div>
+</form>
+
+<div id="project-result" class="result-area"></div>
+{{end}}

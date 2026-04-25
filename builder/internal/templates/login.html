@@ -1,0 +1,30 @@
+{{template "base.html" .}}
+
+{{define "title"}}Login · Portfolio Builder{{end}}
+
+{{define "body"}}
+<div class="login-wrap">
+  <div class="login-card">
+    <h1>Portfolio Builder</h1>
+    <p class="muted">Admin access only</p>
+
+    {{if .Error}}
+    <p class="error">{{.Error}}</p>
+    {{end}}
+
+    <form method="POST" action="/login">
+      <label for="secret">Admin secret</label>
+      <input
+        id="secret"
+        name="secret"
+        type="password"
+        autocomplete="current-password"
+        placeholder="••••••••"
+        required
+        autofocus
+      >
+      <button type="submit">Enter</button>
+    </form>
+  </div>
+</div>
+{{end}}

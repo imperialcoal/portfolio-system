@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars — NEVER commit terraform.tfvars.
+
+github_owner         = "your-github-username"
+github_token         = "ghp_xxxx"
+github_content_builder_token = "github_pat_xxxx"
+github_content_read_token    = "github_pat_xxxx"
+
+railway_token          = "your-railway-token"
+railway_service_domain = "portfolio-builder.up.railway.app"
+railway_custom_domain  = ""
+
+vercel_token            = "your-vercel-token"
+vercel_team_id          = ""
+vercel_portfolio_domain = "yourname.vercel.app"
+
+admin_secret      = "generate-with-openssl-rand-hex-32"
+revalidate_secret = "generate-with-openssl-rand-hex-32"

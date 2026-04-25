@@ -1,0 +1,13 @@
+{{template "base.html" .}}
+
+{{define "title"}}Error {{.Status}} · Portfolio Builder{{end}}
+
+{{define "body"}}
+<div class="error-page">
+  <div style="text-align:center">
+    <p style="font-size:3rem;font-weight:700;color:#3d3d50;margin-bottom:0.5rem">{{.Status}}</p>
+    <p class="muted">{{.Message}}</p>
+    <a href="/dashboard" style="margin-top:1.5rem;display:inline-flex" class="btn-secondary">← Dashboard</a>
+  </div>
+</div>
+{{end}}

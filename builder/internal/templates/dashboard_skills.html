@@ -1,0 +1,59 @@
+{{template "dashboard_layout.html" .}}
+
+{{define "title"}}Skills · Portfolio Builder{{end}}
+
+{{define "content"}}
+<div class="page-header">
+  <h1>Skills</h1>
+</div>
+
+<div id="skills-container">
+  {{template "skills_partial" .}}
+</div>
+
+<button class="btn-secondary"
+  hx-post="/api/portfolio/skills/add"
+  hx-target="#skills-container"
+  hx-swap="outerHTML"
+  style="margin-top:1rem">+ Add skill</button>
+{{end}}
+
+{{define "skills_partial"}}
+<div id="skills-container">
+  {{range .Doc.Skills}}
+  {{template "skill_row" .}}
+  {{end}}
+</div>
+{{end}}
+
+{{define "skill_row"}}
+<div class="skill-row" id="skill-{{.ID}}">
+  <input type="text" name="name" value="{{.Name}}" placeholder="Skill name"
+    hx-put="/api/portfolio/skills/{{.ID}}"
+    hx-trigger="change"
+    hx-include="closest .skill-row"
+    hx-target="#skill-{{.ID}}"
+    hx-swap="outerHTML">
+  <input type="text" name="category" value="{{.Category}}" placeholder="Category"
+    hx-put="/api/portfolio/skills/{{.ID}}"
+    hx-trigger="change"
+    hx-include="closest .skill-row"
+    hx-target="#skill-{{.ID}}"
+    hx-swap="outerHTML">
+  <select name="level"
+    hx-put="/api/portfolio/skills/{{.ID}}"
+    hx-trigger="change"
+    hx-include="closest .skill-row"
+    hx-target="#skill-{{.ID}}"
+    hx-swap="outerHTML">
+    <option value="learning"   {{if eq .Level "learning"}}selected{{end}}>Learning</option>
+    <option value="proficient" {{if eq .Level "proficient"}}selected{{end}}>Proficient</option>
+    <option value="expert"     {{if eq .Level "expert"}}selected{{end}}>Expert</option>
+  </select>
+  <button type="button" class="btn-icon"
+    hx-delete="/api/portfolio/skills/{{.ID}}"
+    hx-target="#skills-container"
+    hx-swap="outerHTML"
+    title="Remove">✕</button>
+</div>
+{{end}}

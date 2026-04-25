@@ -1,0 +1,34 @@
+{{template "dashboard_layout.html" .}}
+
+{{define "content"}}
+<div class="page-header">
+  <h1>Projects</h1>
+  <a href="/dashboard/projects/new" class="btn-primary">+ New project</a>
+</div>
+
+<div id="projects-list">
+  {{template "projects_list_partial" .}}
+</div>
+{{end}}
+
+{{define "projects_list_partial"}}
+{{if not .Projects}}
+<div class="card empty-state">
+  <p class="muted">No projects yet.</p>
+  <a href="/dashboard/projects/new" class="btn-secondary" style="margin-top:1rem;display:inline-flex">Add your first project</a>
+</div>
+{{else}}
+<div class="item-list">
+  {{range .Projects}}
+  <a href="/dashboard/projects/{{.Slug}}" class="item-row">
+    <div class="item-row-left">
+      {{if .Featured}}<span class="badge-featured">featured</span>{{end}}
+      <span class="item-title">{{.Title}}</span>
+      <code class="item-slug">{{.Slug}}</code>
+    </div>
+    <span class="item-arrow">→</span>
+  </a>
+  {{end}}
+</div>
+{{end}}
+{{end}}

@@ -1,0 +1,99 @@
+{{template "dashboard_layout.html" .}}
+
+{{define "title"}}Experience · Portfolio Builder{{end}}
+
+{{define "content"}}
+<div class="page-header">
+  <h1>Experience</h1>
+  <button class="btn-primary"
+    hx-post="/api/portfolio/experience/add"
+    hx-target="#experience-container"
+    hx-swap="outerHTML">+ Add role</button>
+</div>
+
+<div id="experience-container">
+  {{template "experience_partial" .}}
+</div>
+{{end}}
+
+{{define "experience_partial"}}
+<div id="experience-container">
+  {{if not .Doc.Experience}}
+  <div class="card empty-state">
+    <p class="muted">No experience entries yet.</p>
+  </div>
+  {{else}}
+  {{range .Doc.Experience}}
+  <div class="card" id="exp-{{.ID}}" style="margin-bottom:1rem">
+    <div class="form-row" style="margin-bottom:0.75rem">
+      <div class="field">
+        <label>Role</label>
+        <input type="text" name="role" value="{{.Role}}" placeholder="Software Engineer"
+          hx-put="/api/portfolio/experience/{{.ID}}"
+          hx-trigger="change" hx-include="closest .card"
+          hx-target="#exp-{{.ID}}" hx-swap="outerHTML">
+      </div>
+      <div class="field">
+        <label>Company</label>
+        <input type="text" name="company" value="{{.Company}}" placeholder="Acme Corp"
+          hx-put="/api/portfolio/experience/{{.ID}}"
+          hx-trigger="change" hx-include="closest .card"
+          hx-target="#exp-{{.ID}}" hx-swap="outerHTML">
+      </div>
+    </div>
+    <div class="form-row" style="margin-bottom:0.75rem">
+      <div class="field">
+        <label>Start date</label>
+        <input type="date" name="startDate" value="{{formatDateInput .StartDate}}"
+          hx-put="/api/portfolio/experience/{{.ID}}"
+          hx-trigger="change" hx-include="closest .card"
+          hx-target="#exp-{{.ID}}" hx-swap="outerHTML">
+      </div>
+      <div class="field">
+        <label>End date <span class="field-hint">blank if current</span></label>
+        <input type="date" name="endDate" value="{{formatDateInput .EndDate}}"
+          hx-put="/api/portfolio/experience/{{.ID}}"
+          hx-trigger="change" hx-include="closest .card"
+          hx-target="#exp-{{.ID}}" hx-swap="outerHTML">
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:0.75rem">
+      <label>Description</label>
+      <textarea name="description" rows="3"
+        hx-put="/api/portfolio/experience/{{.ID}}"
+        hx-trigger="change" hx-include="closest .card"
+        hx-target="#exp-{{.ID}}" hx-swap="outerHTML">{{.Description}}</textarea>
+    </div>
+    <div class="field" style="margin-bottom:0.75rem">
+      <label>Highlights <span class="field-hint">one per line</span></label>
+      <textarea name="highlights" rows="3"
+        hx-put="/api/portfolio/experience/{{.ID}}"
+        hx-trigger="change" hx-include="closest .card"
+        hx-target="#exp-{{.ID}}" hx-swap="outerHTML">{{joinLines .Highlights}}</textarea>
+    </div>
+    <div class="field" style="margin-bottom:0.75rem">
+      <label>Tech stack <span class="field-hint">comma-separated</span></label>
+      <input type="text" name="techStack" value="{{joinStrings .TechStack}}"
+        hx-put="/api/portfolio/experience/{{.ID}}"
+        hx-trigger="change" hx-include="closest .card"
+        hx-target="#exp-{{.ID}}" hx-swap="outerHTML">
+    </div>
+    <div class="field" style="margin-bottom:0.75rem">
+      <label>Company URL <span class="field-hint">optional</span></label>
+      <input type="url" name="companyUrl"
+        value="{{if .CompanyURL}}{{.CompanyURL}}{{end}}"
+        placeholder="https://..."
+        hx-put="/api/portfolio/experience/{{.ID}}"
+        hx-trigger="change" hx-include="closest .card"
+        hx-target="#exp-{{.ID}}" hx-swap="outerHTML">
+    </div>
+    <button type="button" class="btn-danger"
+      hx-delete="/api/portfolio/experience/{{.ID}}"
+      hx-target="#experience-container"
+      hx-swap="outerHTML"
+      hx-confirm="Remove this role?">Remove role</button>
+  </div>
+  {{end}}
+  {{end}}
+</div>
+{{end}}

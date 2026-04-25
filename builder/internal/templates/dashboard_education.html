@@ -1,0 +1,85 @@
+{{template "dashboard_layout.html" .}}
+
+{{define "title"}}Education · Portfolio Builder{{end}}
+
+{{define "content"}}
+<div class="page-header">
+  <h1>Education</h1>
+  <button class="btn-primary"
+    hx-post="/api/portfolio/education/add"
+    hx-target="#education-container"
+    hx-swap="outerHTML">+ Add entry</button>
+</div>
+
+<div id="education-container">
+  {{template "education_partial" .}}
+</div>
+{{end}}
+
+{{define "education_partial"}}
+<div id="education-container">
+  {{if not .Doc.Education}}
+  <div class="card empty-state">
+    <p class="muted">No education entries yet.</p>
+  </div>
+  {{else}}
+  {{range .Doc.Education}}
+  <div class="card" id="edu-{{.ID}}" style="margin-bottom:1rem">
+    <div class="form-row" style="margin-bottom:0.75rem">
+      <div class="field">
+        <label>Degree</label>
+        <input type="text" name="degree" value="{{.Degree}}" placeholder="Bachelor of Science"
+          hx-put="/api/portfolio/education/{{.ID}}"
+          hx-trigger="change" hx-include="closest .card"
+          hx-target="#edu-{{.ID}}" hx-swap="outerHTML">
+      </div>
+      <div class="field">
+        <label>Field</label>
+        <input type="text" name="field" value="{{.Field}}" placeholder="Computer Science"
+          hx-put="/api/portfolio/education/{{.ID}}"
+          hx-trigger="change" hx-include="closest .card"
+          hx-target="#edu-{{.ID}}" hx-swap="outerHTML">
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:0.75rem">
+      <label>Institution</label>
+      <input type="text" name="institution" value="{{.Institution}}" placeholder="State University"
+        hx-put="/api/portfolio/education/{{.ID}}"
+        hx-trigger="change" hx-include="closest .card"
+        hx-target="#edu-{{.ID}}" hx-swap="outerHTML">
+    </div>
+    <div class="form-row" style="margin-bottom:0.75rem">
+      <div class="field">
+        <label>Start year</label>
+        <input type="date" name="startDate" value="{{formatDateInput .StartDate}}"
+          hx-put="/api/portfolio/education/{{.ID}}"
+          hx-trigger="change" hx-include="closest .card"
+          hx-target="#edu-{{.ID}}" hx-swap="outerHTML">
+      </div>
+      <div class="field">
+        <label>End year <span class="field-hint">blank if ongoing</span></label>
+        <input type="date" name="endDate" value="{{formatDateInput .EndDate}}"
+          hx-put="/api/portfolio/education/{{.ID}}"
+          hx-trigger="change" hx-include="closest .card"
+          hx-target="#edu-{{.ID}}" hx-swap="outerHTML">
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:0.75rem">
+      <label>Institution URL <span class="field-hint">optional</span></label>
+      <input type="url" name="institutionUrl"
+        value="{{if .InstitutionURL}}{{.InstitutionURL}}{{end}}"
+        placeholder="https://..."
+        hx-put="/api/portfolio/education/{{.ID}}"
+        hx-trigger="change" hx-include="closest .card"
+        hx-target="#edu-{{.ID}}" hx-swap="outerHTML">
+    </div>
+    <button type="button" class="btn-danger"
+      hx-delete="/api/portfolio/education/{{.ID}}"
+      hx-target="#education-container"
+      hx-swap="outerHTML"
+      hx-confirm="Remove this entry?">Remove entry</button>
+  </div>
+  {{end}}
+  {{end}}
+</div>
+{{end}}

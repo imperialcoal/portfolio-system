@@ -1,0 +1,23 @@
+{
+  "name": "portfolio-system",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/portfolio",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:portfolio": "pnpm --filter @portfolio/portfolio dev",
+    "build": "pnpm --filter @portfolio/contracts build && pnpm --filter @portfolio/portfolio build",
+    "lint": "pnpm -r lint",
+    "type-check": "pnpm -r type-check",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

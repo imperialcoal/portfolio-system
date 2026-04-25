@@ -1,0 +1,99 @@
+{{template "dashboard_layout.html" .}}
+
+{{define "title"}}Profile · Portfolio Builder{{end}}
+
+{{define "content"}}
+<div class="page-header">
+  <h1>Profile</h1>
+</div>
+
+<form
+  hx-put="/api/portfolio/profile"
+  hx-target="#profile-result"
+  hx-swap="innerHTML"
+  hx-indicator="#profile-saving"
+  class="form-stack"
+>
+  <div class="form-row">
+    <div class="field">
+      <label for="name">Name</label>
+      <input id="name" name="name" type="text" value="{{.Doc.Profile.Name}}" placeholder="Jane Smith" required>
+    </div>
+    <div class="field">
+      <label for="title">Title</label>
+      <input id="title" name="title" type="text" value="{{.Doc.Profile.Title}}" placeholder="Software Engineer">
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="tagline">Tagline</label>
+    <input id="tagline" name="tagline" type="text" value="{{.Doc.Profile.Tagline}}"
+      placeholder="A one-line description shown prominently on your portfolio">
+  </div>
+
+  <div class="field">
+    <label for="bio">Bio</label>
+    <textarea id="bio" name="bio" rows="5"
+      placeholder="Tell recruiters about yourself...">{{.Doc.Profile.Bio}}</textarea>
+  </div>
+
+  <div class="form-row">
+    <div class="field">
+      <label for="location">Location</label>
+      <input id="location" name="location" type="text"
+        value="{{if .Doc.Profile.Location}}{{.Doc.Profile.Location}}{{end}}"
+        placeholder="San Francisco, CA">
+    </div>
+    <div class="field">
+      <label for="avatarUrl">Avatar URL</label>
+      <input id="avatarUrl" name="avatarUrl" type="url"
+        value="{{if .Doc.Profile.AvatarURL}}{{.Doc.Profile.AvatarURL}}{{end}}"
+        placeholder="https://...">
+    </div>
+  </div>
+
+  <div class="field">
+    <label class="checkbox-label">
+      <input type="checkbox" name="availableForWork" value="true"
+        {{if .Doc.Profile.AvailableForWork}}checked{{end}}>
+      Available for work
+    </label>
+  </div>
+
+  <div class="field-group-label">Social links</div>
+  {{template "socials_partial" .}}
+
+  <button type="button" class="btn-secondary"
+    hx-post="/api/portfolio/profile/socials/add"
+    hx-target="#socials-list"
+    hx-swap="outerHTML">+ Add social link</button>
+
+  <div class="form-actions">
+    <button type="submit" class="btn-primary">Save profile</button>
+    <span id="profile-saving" class="htmx-indicator saving-indicator">Saving…</span>
+  </div>
+</form>
+
+<div id="profile-result" class="result-area"></div>
+{{end}}
+
+{{define "socials_partial"}}
+<div id="socials-list">
+  {{range $i, $s := .Doc.Profile.Socials}}
+  <div class="social-row">
+    <select name="socials[{{$i}}][platform]">
+      {{range $.Platforms}}
+      <option value="{{.}}" {{if eq . $s.Platform}}selected{{end}}>{{.}}</option>
+      {{end}}
+    </select>
+    <input name="socials[{{$i}}][label]" type="text" value="{{$s.Label}}" placeholder="Label">
+    <input name="socials[{{$i}}][url]"   type="url"  value="{{$s.URL}}"   placeholder="https://...">
+    <button type="button" class="btn-icon"
+      hx-delete="/api/portfolio/profile/socials/{{$i}}"
+      hx-target="#socials-list"
+      hx-swap="outerHTML"
+      title="Remove">✕</button>
+  </div>
+  {{end}}
+</div>
+{{end}}

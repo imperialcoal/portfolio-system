@@ -1,0 +1,15 @@
+{{define "toast_success"}}
+<div class="toast toast-success" _="on load wait 3s then remove me">{{.Message}}</div>
+{{end}}
+
+{{define "toast_error"}}
+<div class="toast toast-error" _="on load wait 5s then remove me">{{.Message}}</div>
+{{end}}
+
+{{define "inline_success"}}
+<p class="inline-success">{{.Message}}</p>
+{{end}}
+
+{{define "inline_error"}}
+<p class="inline-error">{{.Message}}</p>
+{{end}}

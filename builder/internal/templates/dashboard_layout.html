@@ -1,0 +1,36 @@
+{{template "base.html" .}}
+
+{{define "title"}}{{.PageTitle}} · Portfolio Builder{{end}}
+
+{{define "body"}}
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-brand">Portfolio Builder</span>
+      <span class="sidebar-sub">Admin</span>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="/dashboard"            class="nav-link {{if eq .ActiveNav "overview"}}active{{end}}">Overview</a>
+      <a href="/dashboard/profile"    class="nav-link {{if eq .ActiveNav "profile"}}active{{end}}">Profile</a>
+      <a href="/dashboard/skills"     class="nav-link {{if eq .ActiveNav "skills"}}active{{end}}">Skills</a>
+      <a href="/dashboard/experience" class="nav-link {{if eq .ActiveNav "experience"}}active{{end}}">Experience</a>
+      <a href="/dashboard/projects"   class="nav-link {{if eq .ActiveNav "projects"}}active{{end}}">Projects</a>
+      <a href="/dashboard/education"  class="nav-link {{if eq .ActiveNav "education"}}active{{end}}">Education</a>
+    </nav>
+    <div class="sidebar-footer">
+      {{if .PortfolioURL}}
+      <a href="{{.PortfolioURL}}" target="_blank" rel="noopener noreferrer" class="view-link">↗ View portfolio</a>
+      {{end}}
+      <form method="POST" action="/logout" style="margin:0">
+        <button type="submit" class="logout-btn">Sign out</button>
+      </form>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="content-inner">
+      {{block "content" .}}{{end}}
+    </div>
+  </main>
+</div>
+{{end}}
