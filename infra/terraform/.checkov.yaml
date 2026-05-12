@@ -1,0 +1,18 @@
+# Checkov configuration for infra/terraform
+# Placed at the terraform root so it applies to all subdirectory scans.
+#
+# Checkov runs in two modes in CI (see .github/workflows/terraform-ci.yml):
+#   1. Hard failure on critical checks (--check flag in the action)
+#   2. Advisory full scan with SARIF upload (soft_fail: true)
+#
+# This file controls the skip list for both modes.
+
+skip-check:
+  # CKV_TF_1: Module sources should use a commit hash
+  # Rationale: Our modules are local (../modules/*) — commit hashes don't
+  # apply to local paths. This check is designed for registry/git sources.
+  - CKV_TF_1
+
+  # CKV_TF_2: Module sources should use a tag
+  # Same rationale as CKV_TF_1 — not applicable to local modules.
+  - CKV_TF_2

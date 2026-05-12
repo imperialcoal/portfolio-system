@@ -1,0 +1,116 @@
+name: Terraform Drift Detection
+
+on:
+  schedule:
+    # Runs at 08:00 UTC daily — early enough to catch drift before work begins
+    - cron: "0 8 * * *"
+  # Allow manual trigger for immediate drift check
+  workflow_dispatch:
+
+jobs:
+  drift-bootstrap:
+    name: Drift — bootstrap
+    runs-on: ubuntu-latest
+    environment: terraform # GitHub environment with DOPPLER_TOKEN secret
+    defaults:
+      run:
+        working-directory: infra/terraform/bootstrap
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269ef065 # v3.1.2
+        with:
+          terraform_version: "1.15.0"
+          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+
+      - name: Install Doppler CLI
+        run: |
+          curl -sLf --retry 3 --tlsv1.2 --proto "=https" \
+            'https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key' \
+            | sudo gpg --dearmor -o /usr/share/keyrings/doppler-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/doppler-archive-keyring.gpg] \
+            https://packages.doppler.com/public/cli/deb/debian any-version main" \
+            | sudo tee /etc/apt/sources.list.d/doppler-cli.list
+          sudo apt-get update && sudo apt-get install -y doppler
+
+      - name: Set up Doppler token
+        run: doppler configure set token "${{ secrets.DOPPLER_TOKEN }}" --scope /
+
+      - name: Init
+        run: doppler run -- ../scripts/tf.sh bootstrap init
+
+      - name: Plan (drift check)
+        id: plan
+        # -detailed-exitcode: 0 = no changes, 1 = error, 2 = changes detected (drift)
+        run: |
+          doppler run -- ../scripts/tf.sh bootstrap plan -detailed-exitcode \
+            -out=drift.tfplan 2>&1 | tee plan_output.txt
+          echo "exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+        continue-on-error: true
+
+      - name: Report drift
+        if: steps.plan.outputs.exit_code == '2'
+        run: |
+          echo "::warning::🚨 Drift detected in bootstrap! Manual apply required."
+          echo "Plan output:"
+          cat plan_output.txt
+
+      - name: Fail on error
+        if: steps.plan.outputs.exit_code == '1'
+        run: |
+          echo "::error::Plan failed with an error."
+          cat plan_output.txt
+          exit 1
+
+  drift-platform:
+    name: Drift — platform
+    runs-on: ubuntu-latest
+    environment: terraform
+    defaults:
+      run:
+        working-directory: infra/terraform/platform
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269ef065 # v3.1.2
+        with:
+          terraform_version: "1.15.0"
+          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+
+      - name: Install Doppler CLI
+        run: |
+          curl -sLf --retry 3 --tlsv1.2 --proto "=https" \
+            'https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key' \
+            | sudo gpg --dearmor -o /usr/share/keyrings/doppler-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/doppler-archive-keyring.gpg] \
+            https://packages.doppler.com/public/cli/deb/debian any-version main" \
+            | sudo tee /etc/apt/sources.list.d/doppler-cli.list
+          sudo apt-get update && sudo apt-get install -y doppler
+
+      - name: Set up Doppler token
+        run: doppler configure set token "${{ secrets.DOPPLER_TOKEN }}" --scope /
+
+      - name: Init
+        run: doppler run -- ../scripts/tf.sh platform init
+
+      - name: Plan (drift check)
+        id: plan
+        run: |
+          doppler run -- ../scripts/tf.sh platform plan -detailed-exitcode \
+            -out=drift.tfplan 2>&1 | tee plan_output.txt
+          echo "exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+        continue-on-error: true
+
+      - name: Report drift
+        if: steps.plan.outputs.exit_code == '2'
+        run: |
+          echo "::warning::🚨 Drift detected in platform! Manual apply required."
+          echo "Plan output:"
+          cat plan_output.txt
+
+      - name: Fail on error
+        if: steps.plan.outputs.exit_code == '1'
+        run: |
+          echo "::error::Plan failed with an error."
+          cat plan_output.txt
+          exit 1

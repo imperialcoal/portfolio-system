@@ -60,15 +60,15 @@ type Skill struct {
 // ─── Experience ──────────────────────────────────────────────────────────────
 
 type Experience struct {
-	ID          string    `json:"id"`
-	Company     string    `json:"company"`
-	Role        string    `json:"role"`
-	StartDate   time.Time `json:"startDate"`
+	ID          string     `json:"id"`
+	Company     string     `json:"company"`
+	Role        string     `json:"role"`
+	StartDate   time.Time  `json:"startDate"`
 	EndDate     *time.Time `json:"endDate,omitempty"`
-	Description string    `json:"description"`
-	Highlights  []string  `json:"highlights"`
-	TechStack   []string  `json:"techStack"`
-	CompanyURL  *string   `json:"companyUrl,omitempty"`
+	Description string     `json:"description"`
+	Highlights  []string   `json:"highlights"`
+	TechStack   []string   `json:"techStack"`
+	CompanyURL  *string    `json:"companyUrl,omitempty"`
 }
 
 // ─── Projects ────────────────────────────────────────────────────────────────

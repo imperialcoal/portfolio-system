@@ -1,11 +1,15 @@
 /**
  * Portfolio data fetcher.
  *
- * At build time (SSG/ISR), Next.js calls these functions.
- * They fetch directly from GitHub's raw content API — no database, no auth.
+ * Reads JSON files directly from the public portfolio-content GitHub repo
+ * using raw.githubusercontent.com — no auth required since the repo is public.
  *
- * ISR revalidation is triggered by a GitHub Actions webhook on push to
- * portfolio-content main branch, calling /api/revalidate on this Vercel deployment.
+ * Unauthenticated requests to GitHub's raw CDN are rate-limited at 60/hour
+ * per IP, which is more than sufficient for ISR/build-time fetches. The
+ * GitHub App installation token is only used by the builder (write path).
+ *
+ * ISR revalidation is triggered by a GitHub Actions webhook in portfolio-content
+ * on every push to main, calling /api/revalidate on this Vercel deployment.
  */
 
 import type { PortfolioDocument, Project } from "@portfolio/contracts";
@@ -15,28 +19,19 @@ const REPO_OWNER = process.env.CONTENT_REPO_OWNER!;
 const REPO_NAME = process.env.CONTENT_REPO_NAME!;
 const REPO_BRANCH = process.env.CONTENT_REPO_BRANCH ?? "main";
 
-// Use authenticated requests in CI/ISR to avoid rate limiting
-const GH_TOKEN = process.env.GITHUB_PORTFOLIO_CONTENT_READ_TOKEN;
+// function rawUrl(path: string): string {
+//   // Use the REST API instead of the raw CDN for reliable auth and zero-cache reads
+//   return `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${path}?ref=${REPO_BRANCH}`;
+// }
 
 function rawUrl(path: string): string {
-  // Use the REST API instead of the raw CDN for reliable auth and zero-cache reads
-  return `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${path}?ref=${REPO_BRANCH}`;
+  return `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REPO_BRANCH}/${path}`;
 }
 
 async function fetchRaw(path: string): Promise<Response> {
-  const headers: HeadersInit = {
-    // This custom media type forces GitHub to return the raw file content instead of JSON metadata
-    Accept: "application/vnd.github.raw",
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-
-  if (GH_TOKEN) {
-    headers.Authorization = `Bearer ${GH_TOKEN}`;
-  }
-
   return fetch(rawUrl(path), {
-    headers,
-    // ISR: revalidate every 60s as a fallback; the webhook provides immediate push-based revalidation
+    // ISR: revalidate every 60s as a fallback; the webhook is the primary signal.
+    // No auth header — portfolio-content is public.
     next: { revalidate: 60 },
   });
 }

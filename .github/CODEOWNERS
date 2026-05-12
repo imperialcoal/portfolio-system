@@ -1,0 +1,12 @@
+# CODEOWNERS
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+#
+# This file is committed by the developer, not managed by Terraform.
+# Terraform manages GitHub structure (repos, branches, protections, secrets).
+# File content belongs in the repo.
+
+# Default owner for everything
+* @imperialcoal
+
+# Infrastructure changes require explicit review
+/infra/ @imperialcoal

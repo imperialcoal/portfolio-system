@@ -13,10 +13,14 @@ type Config struct {
 	// session cookie on every protected request.
 	AdminSecret string
 
-	// GitHub token with contents:write permission on portfolio-content repo.
-	GitHubToken string
+	// GitHub App credentials for authenticating to the portfolio-content repo.
+	// The app mints short-lived installation tokens at runtime — no long-lived
+	// PAT or static token is stored anywhere.
+	GitHubAppID             string
+	GitHubAppInstallationID string
+	GitHubAppPEMFile        string
 
-	// Owner/repo of the portfolio-content repository, e.g. "you/portfolio-content".
+	// Owner/repo of the portfolio-content repository.
 	ContentRepoOwner  string
 	ContentRepoName   string
 	ContentRepoBranch string
@@ -28,22 +32,30 @@ type Config struct {
 
 func Load() (*Config, error) {
 	cfg := &Config{
-		Port:              getEnv("PORT", "8080"),
-		Env:               getEnv("ENV", "development"),
-		AdminSecret:       os.Getenv("ADMIN_SECRET"),
-		GitHubToken:       os.Getenv("GITHUB_PORTFOLIO_CONTENT_READ_TOKEN"),
-		ContentRepoOwner:  os.Getenv("CONTENT_REPO_OWNER"),
-		ContentRepoName:   os.Getenv("CONTENT_REPO_NAME"),
-		ContentRepoBranch: getEnv("CONTENT_REPO_BRANCH", "main"),
-		PortfolioURL:      os.Getenv("PORTFOLIO_URL"),
+		Port:                    getEnv("PORT", "8080"),
+		Env:                     getEnv("ENV", "development"),
+		AdminSecret:             os.Getenv("ADMIN_SECRET"),
+		GitHubAppID:             os.Getenv("GITHUB_APP_ID"),
+		GitHubAppInstallationID: os.Getenv("GITHUB_APP_INSTALLATION_ID"),
+		GitHubAppPEMFile:        os.Getenv("GITHUB_APP_PEM_FILE"),
+		ContentRepoOwner:        os.Getenv("CONTENT_REPO_OWNER"),
+		ContentRepoName:         os.Getenv("CONTENT_REPO_NAME"),
+		ContentRepoBranch:       getEnv("CONTENT_REPO_BRANCH", "main"),
+		PortfolioURL:            os.Getenv("PORTFOLIO_URL"),
 	}
 
 	var errs []error
 	if cfg.AdminSecret == "" {
 		errs = append(errs, errors.New("ADMIN_SECRET is required"))
 	}
-	if cfg.GitHubToken == "" {
-		errs = append(errs, errors.New("GITHUB_PORTFOLIO_CONTENT_READ_TOKEN is required"))
+	if cfg.GitHubAppID == "" {
+		errs = append(errs, errors.New("GITHUB_APP_ID is required"))
+	}
+	if cfg.GitHubAppInstallationID == "" {
+		errs = append(errs, errors.New("GITHUB_APP_INSTALLATION_ID is required"))
+	}
+	if cfg.GitHubAppPEMFile == "" {
+		errs = append(errs, errors.New("GITHUB_APP_PEM_FILE is required"))
 	}
 	if cfg.ContentRepoOwner == "" {
 		errs = append(errs, errors.New("CONTENT_REPO_OWNER is required"))

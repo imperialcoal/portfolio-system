@@ -1,0 +1,143 @@
+{
+  // portfolio-system devcontainer
+  // The actual Dockerfile lives at infra/dev/Dockerfile.
+  // This file stays thin — version pins live in infra/dev/versions.env
+  // and are passed as build args so the Dockerfile and bootstrap script
+  // share the same source of truth.
+  //
+  // Usage: VS Code → "Reopen in Container"
+  "name": "portfolio-system",
+
+  "build": {
+    "dockerfile": "../infra/dev/Dockerfile",
+    "context": "..",
+    "args": {
+      // These mirror infra/dev/versions.env exactly.
+      // When bumping a version: update versions.env, then update here.
+      "GO_VERSION": "1.26",
+      "NODE_VERSION": "24",
+      "PNPM_VERSION": "10.33.0",
+      "TERRAFORM_VERSION": "1.15.0",
+      "TFLINT_VERSION": "0.62.0",
+      "PRECOMMIT_VERSION": "4.6.0"
+    }
+  },
+
+  // Mount the repo at /workspace (matches Dockerfile WORKDIR)
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
+
+  // Run setup on first container creation.
+  // Uses the same make setup entry point as the native WSL path.
+  "postCreateCommand": "make setup",
+
+  // ── VS Code extensions ─────────────────────────────────────────────────────
+  // Only extensions validated by the Dev Containers schema are listed here.
+  //
+  // Removed from original list (schema rejects them in this environment):
+  //   hashicorp.hcl        — redundant; hashicorp.terraform covers HCL files
+  //   usernamehw.errorlens — install manually from Extensions panel if desired
+  //   tamasfe.even-better-toml — install manually if desired
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        // Go
+        "golang.go",
+
+        // Terraform / HCL (covers .tf and .tfvars — hashicorp.hcl not needed)
+        "hashicorp.terraform",
+
+        // TypeScript / JS / CSS
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "bradlc.vscode-tailwindcss",
+
+        // General DX
+        "editorconfig.editorconfig",
+        "eamodio.gitlens",
+        "streetsidesoftware.code-spell-checker",
+
+        // Docker
+        "ms-azuretools.vscode-docker",
+
+        // YAML / JSON
+        "redhat.vscode-yaml",
+
+        // Markdown
+        "yzhang.markdown-all-in-one",
+        "davidanson.vscode-markdownlint",
+
+        // Shell
+        "timonwong.shellcheck",
+        "foxundermoon.shell-format"
+      ],
+
+      "settings": {
+        // ── Editor defaults ──────────────────────────────────────────────────
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.rulers": [100],
+        "editor.tabSize": 2,
+        "editor.insertSpaces": true,
+        "files.trimTrailingWhitespace": true,
+        "files.insertFinalNewline": true,
+
+        // ── Go ───────────────────────────────────────────────────────────────
+        "[go]": {
+          "editor.defaultFormatter": "golang.go",
+          "editor.tabSize": 4,
+          "editor.insertSpaces": false
+        },
+        "go.formatTool": "goimports",
+        "go.lintTool": "golangci-lint",
+        "go.lintOnSave": "workspace",
+        "go.testOnSave": false,
+
+        // ── Terraform ────────────────────────────────────────────────────────
+        "[terraform]": {
+          "editor.defaultFormatter": "hashicorp.terraform",
+          "editor.tabSize": 2,
+          "editor.insertSpaces": true
+        },
+        "[terraform-vars]": {
+          "editor.defaultFormatter": "hashicorp.terraform"
+        },
+        "terraform.experimentalFeatures.validateOnSave": true,
+
+        // ── TypeScript / JS ──────────────────────────────────────────────────
+        "[typescript]": {
+          "editor.defaultFormatter": "esbenp.prettier-vscode"
+        },
+        "[typescriptreact]": {
+          "editor.defaultFormatter": "esbenp.prettier-vscode"
+        },
+        "[javascript]": {
+          "editor.defaultFormatter": "esbenp.prettier-vscode"
+        },
+
+        // ── Shell ────────────────────────────────────────────────────────────
+        "[shellscript]": {
+          "editor.defaultFormatter": "foxundermoon.shell-format"
+        },
+        "shellcheck.enable": true,
+        "shellcheck.executablePath": "shellcheck",
+
+        // ── File associations ────────────────────────────────────────────────
+        "files.associations": {
+          "*.tfvars": "terraform-vars",
+          "Dockerfile*": "dockerfile"
+        }
+      }
+    }
+  },
+
+  // Forward common dev ports
+  "forwardPorts": [8080, 3000],
+
+  "portsAttributes": {
+    "8080": { "label": "Builder (Go+HTMX)", "onAutoForward": "notify" },
+    "3000": { "label": "Portfolio page (Next.js)", "onAutoForward": "notify" }
+  },
+
+  "remoteUser": "root"
+}

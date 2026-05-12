@@ -1,5 +1,9 @@
 // Package github provides a client for reading and writing JSON content
 // to the portfolio-content repository via the GitHub Contents API.
+//
+// Authentication uses GitHub App installation tokens minted dynamically
+// by TokenProvider. Tokens are cached in memory and refreshed 5 minutes
+// before expiry — no long-lived credentials are stored.
 package github
 
 import (
@@ -10,43 +14,49 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
-const githubAPIBase = "https://api.github.com"
-
+// Client reads and writes files in the portfolio-content repository.
+// It delegates authentication to TokenProvider, which handles JWT signing
+// and installation token caching automatically.
 type Client struct {
-	token      string
+	tokens     *TokenProvider
 	owner      string
 	repo       string
 	branch     string
 	httpClient *http.Client
 }
 
-func NewClient(token, owner, repo, branch string) *Client {
-	return &Client{
-		token:  token,
-		owner:  owner,
-		repo:   repo,
-		branch: branch,
-		httpClient: &http.Client{
-			Timeout: 15 * time.Second,
-		},
+// NewClient constructs a Client that authenticates as a GitHub App installation.
+// appID and installationID are numeric strings; pemFile is the full PEM content.
+func NewClient(appID, installationID, pemFile, owner, repo, branch string) (*Client, error) {
+	provider, err := NewTokenProvider(appID, installationID, pemFile)
+	if err != nil {
+		return nil, fmt.Errorf("github.NewClient: %w", err)
 	}
+	return &Client{
+		tokens:     provider,
+		owner:      owner,
+		repo:       repo,
+		branch:     branch,
+		httpClient: &http.Client{Timeout: 15 * time.Second},
+	}, nil
 }
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+// ─── Types ────────────────────────────────────────────────────────────────────
 
 type fileContent struct {
 	SHA     string `json:"sha"`
-	Content string `json:"content"`    // base64-encoded
+	Content string `json:"content"`
 	Name    string `json:"name"`
 	Path    string `json:"path"`
 }
 
 type commitRequest struct {
 	Message string        `json:"message"`
-	Content string        `json:"content"` // base64-encoded
+	Content string        `json:"content"`
 	SHA     string        `json:"sha,omitempty"`
 	Branch  string        `json:"branch"`
 	Author  *commitAuthor `json:"author,omitempty"`
@@ -71,17 +81,21 @@ type deleteRequest struct {
 	Author  *commitAuthor `json:"author,omitempty"`
 }
 
-// ─── Public API ──────────────────────────────────────────────────────────────
+// ─── Public API ───────────────────────────────────────────────────────────────
 
 // GetFile fetches and decodes a file from the content repo.
-// Returns (nil, nil) if the file does not exist.
+// Returns (nil, "", nil) if the file does not exist.
 func (c *Client) GetFile(ctx context.Context, path string) ([]byte, string, error) {
-	url := fmt.Sprintf("%s/repos/%s/%s/contents/%s?ref=%s", githubAPIBase, c.owner, c.repo, path, c.branch)
+	url := fmt.Sprintf("%s/repos/%s/%s/contents/%s?ref=%s",
+		githubAPIBase, c.owner, c.repo, path, c.branch)
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, "", err
 	}
-	c.setHeaders(req)
+	if err := c.setHeaders(ctx, req); err != nil {
+		return nil, "", err
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -94,7 +108,7 @@ func (c *Client) GetFile(ctx context.Context, path string) ([]byte, string, erro
 	}
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return nil, "", fmt.Errorf("github API error %d: %s", resp.StatusCode, string(body))
+		return nil, "", fmt.Errorf("github API %d: %s", resp.StatusCode, string(body))
 	}
 
 	var fc fileContent
@@ -102,14 +116,10 @@ func (c *Client) GetFile(ctx context.Context, path string) ([]byte, string, erro
 		return nil, "", err
 	}
 
-	content, err := base64.StdEncoding.DecodeString(
-		// GitHub wraps base64 with newlines
-		replaceNewlines(fc.Content),
-	)
+	content, err := base64.StdEncoding.DecodeString(stripNewlines(fc.Content))
 	if err != nil {
 		return nil, "", fmt.Errorf("decoding file content: %w", err)
 	}
-
 	return content, fc.SHA, nil
 }
 
@@ -122,10 +132,7 @@ func (c *Client) UpsertFile(ctx context.Context, path, message string, content [
 		Message: message,
 		Content: base64.StdEncoding.EncodeToString(content),
 		Branch:  c.branch,
-		Author: &commitAuthor{
-			Name:  "Portfolio Builder",
-			Email: "builder@portfolio.local",
-		},
+		Author:  &commitAuthor{Name: "Portfolio Builder", Email: "builder@portfolio.local"},
 	}
 	if sha != "" {
 		payload.SHA = sha
@@ -140,7 +147,9 @@ func (c *Client) UpsertFile(ctx context.Context, path, message string, content [
 	if err != nil {
 		return "", err
 	}
-	c.setHeaders(req)
+	if err := c.setHeaders(ctx, req); err != nil {
+		return "", err
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -150,18 +159,17 @@ func (c *Client) UpsertFile(ctx context.Context, path, message string, content [
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		b, _ := io.ReadAll(resp.Body)
-		return "", fmt.Errorf("github API error %d: %s", resp.StatusCode, string(b))
+		return "", fmt.Errorf("github API %d: %s", resp.StatusCode, string(b))
 	}
 
 	var cr commitResponse
 	if err := json.NewDecoder(resp.Body).Decode(&cr); err != nil {
 		return "", err
 	}
-
 	return cr.Commit.SHA, nil
 }
 
-// DeleteFile deletes a file from the content repo.
+// DeleteFile removes a file from the content repo.
 func (c *Client) DeleteFile(ctx context.Context, path, message, sha string) error {
 	url := fmt.Sprintf("%s/repos/%s/%s/contents/%s", githubAPIBase, c.owner, c.repo, path)
 
@@ -169,10 +177,7 @@ func (c *Client) DeleteFile(ctx context.Context, path, message, sha string) erro
 		Message: message,
 		SHA:     sha,
 		Branch:  c.branch,
-		Author: &commitAuthor{
-			Name:  "Portfolio Builder",
-			Email: "builder@portfolio.local",
-		},
+		Author:  &commitAuthor{Name: "Portfolio Builder", Email: "builder@portfolio.local"},
 	}
 
 	body, err := json.Marshal(payload)
@@ -184,7 +189,9 @@ func (c *Client) DeleteFile(ctx context.Context, path, message, sha string) erro
 	if err != nil {
 		return err
 	}
-	c.setHeaders(req)
+	if err := c.setHeaders(ctx, req); err != nil {
+		return err
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -194,26 +201,28 @@ func (c *Client) DeleteFile(ctx context.Context, path, message, sha string) erro
 
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("github API error %d: %s", resp.StatusCode, string(b))
+		return fmt.Errorf("github API %d: %s", resp.StatusCode, string(b))
 	}
 	return nil
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
-func (c *Client) setHeaders(req *http.Request) {
-	req.Header.Set("Authorization", "Bearer "+c.token)
+// setHeaders fetches a fresh installation token and sets required headers.
+// The token is cached by TokenProvider — this is safe to call on every request.
+func (c *Client) setHeaders(ctx context.Context, req *http.Request) error {
+	token, err := c.tokens.Token(ctx)
+	if err != nil {
+		return fmt.Errorf("obtaining installation token: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	req.Header.Set("Content-Type", "application/json")
+	return nil
 }
 
-func replaceNewlines(s string) string {
-	result := make([]byte, 0, len(s))
-	for i := 0; i < len(s); i++ {
-		if s[i] != '\n' {
-			result = append(result, s[i])
-		}
-	}
-	return string(result)
+// stripNewlines removes newline characters that GitHub wraps base64 content with.
+func stripNewlines(s string) string {
+	return strings.ReplaceAll(s, "\n", "")
 }

@@ -68,10 +68,10 @@ portfolio-system/
 
 ## Prerequisites
 
-- **Go** ≥ 1.22
-- **Node.js** ≥ 20 and **pnpm** ≥ 9 (for `apps/portfolio` and `packages/contracts` only)
+- **Go** ≥ 1.26
+- **Node.js** ≥ 24 and **pnpm** ≥ 10 (for `apps/portfolio` and `packages/contracts` only)
 - **Docker** (for production builds)
-- **Terraform** ≥ 1.7 (for infra provisioning)
+- **Terraform** ≥ 1.15 (for infra provisioning)
 
 ## Quick start
 
@@ -88,7 +88,7 @@ pnpm --filter @portfolio/contracts build
 
 ```bash
 cp builder/.env.example builder/.env
-# Fill in ADMIN_SECRET, GITHUB_PORTFOLIO_CONTENT_READ_TOKEN, CONTENT_REPO_OWNER, CONTENT_REPO_NAME
+# Fill in ADMIN_SECRET, GITHUB_TOKEN, CONTENT_REPO_OWNER, CONTENT_REPO_NAME
 ```
 
 ### 3. Fetch HTMX and run the builder
@@ -114,7 +114,7 @@ curl -X POST http://localhost:8080/api/portfolio/initialize \
 
 ```bash
 cp apps/portfolio/.env.example apps/portfolio/.env.local
-# Fill in CONTENT_REPO_OWNER, CONTENT_REPO_NAME, GITHUB_PORTFOLIO_CONTENT_READ_TOKEN
+# Fill in CONTENT_REPO_OWNER, CONTENT_REPO_NAME, GITHUB_READ_TOKEN
 pnpm dev:portfolio   # http://localhost:3000
 ```
 
@@ -170,9 +170,9 @@ Provisions: 2 GitHub repos, 1 Railway project + service (builder), 1 Vercel proj
 
 ## Secrets needed
 
-| Secret                                | Where set   | Used by                             |
-| ------------------------------------- | ----------- | ----------------------------------- |
-| `ADMIN_SECRET`                        | Railway     | Builder login form + session cookie |
-| `GITHUB_PORTFOLIO_CONTENT_READ_TOKEN` | Railway     | Builder → writes to content repo    |
-| `GITHUB_PORTFOLIO_CONTENT_READ_TOKEN` | Vercel      | Portfolio page → reads content repo |
-| `REVALIDATE_SECRET`                   | Vercel + GH | ISR webhook auth                    |
+| Secret              | Where set   | Used by                             |
+| ------------------- | ----------- | ----------------------------------- |
+| `ADMIN_SECRET`      | Railway     | Builder login form + session cookie |
+| `GITHUB_TOKEN`      | Railway     | Builder → writes to content repo    |
+| `GITHUB_READ_TOKEN` | Vercel      | Portfolio page → reads content repo |
+| `REVALIDATE_SECRET` | Vercel + GH | ISR webhook auth                    |

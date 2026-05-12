@@ -36,12 +36,17 @@ func New(cfg *config.Config, templateFS fs.FS, staticFS fs.FS) http.Handler {
 	staticSub, _ := fs.Sub(staticFS, "static")
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
 
-	ghClient := github.NewClient(
-		cfg.GitHubToken,
+	ghClient, err := github.NewClient(
+		cfg.GitHubAppID,
+		cfg.GitHubAppInstallationID,
+		cfg.GitHubAppPEMFile,
 		cfg.ContentRepoOwner,
 		cfg.ContentRepoName,
 		cfg.ContentRepoBranch,
 	)
+	if err != nil {
+		panic("failed to initialize GitHub client: " + err.Error())
+	}
 	h := handlers.New(cfg, ghClient, tmpl)
 
 	// ── Public routes ─────────────────────────────────────────────────────────

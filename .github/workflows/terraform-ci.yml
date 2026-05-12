@@ -1,0 +1,183 @@
+name: Terraform CI
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - "infra/terraform/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/terraform/**"
+
+# Cancel in-progress runs on the same branch/PR to avoid stale checks
+concurrency:
+  group: terraform-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Format check ──────────────────────────────────────────────────────────────
+  # Hard failure. Run `terraform fmt -recursive infra/terraform` locally to fix.
+  fmt:
+    name: Format check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.0"
+
+      - name: Check formatting — bootstrap
+        working-directory: infra/terraform/bootstrap
+        run: terraform fmt -check -recursive
+
+      - name: Check formatting — platform
+        working-directory: infra/terraform/platform
+        run: terraform fmt -check -recursive
+
+      - name: Check formatting — modules
+        working-directory: infra/terraform/modules
+        run: terraform fmt -check -recursive
+
+  # ── Validate ──────────────────────────────────────────────────────────────────
+  # Hard failure. Checks HCL syntax without hitting provider APIs.
+  # Uses a real dummy RSA key (.github/test-fixtures/dummy-app.pem) so the
+  # PEM regex validation in variables.tf passes reliably across all environments.
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.0"
+
+      - name: Init bootstrap
+        working-directory: infra/terraform/bootstrap
+        run: terraform init -backend=false
+
+      - name: Validate bootstrap
+        working-directory: infra/terraform/bootstrap
+        env:
+          TF_VAR_github_app_id: "123456"
+          TF_VAR_github_app_installation_id: "78901234"
+          TF_VAR_github_app_pem_file: ${{ secrets.CI_DUMMY_PEM || '' }}
+          TF_VAR_github_owner: "imperialcoal"
+          TF_VAR_revalidate_secret: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"  # pragma: allowlist secret
+        run: |
+          # Fall back to reading the committed dummy key if secret not set
+          if [ -z "$TF_VAR_github_app_pem_file" ]; then
+            export TF_VAR_github_app_pem_file="$(cat ../../.github/test-fixtures/dummy-app.pem)"
+          fi
+          terraform validate
+
+      - name: Init platform
+        working-directory: infra/terraform/platform
+        run: terraform init -backend=false
+
+      - name: Validate platform
+        working-directory: infra/terraform/platform
+        env:
+          TF_VAR_github_app_id: "123456"
+          TF_VAR_github_app_installation_id: "78901234"
+          TF_VAR_github_app_pem_file: ${{ secrets.CI_DUMMY_PEM || '' }}
+          TF_VAR_github_owner: "imperialcoal"
+          TF_VAR_railway_token: "fake_railway_token_for_ci_validation_only"
+          TF_VAR_vercel_token: "fake_vercel_token_for_ci_validation_only"
+          TF_VAR_admin_secret: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          TF_VAR_revalidate_secret: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"  # pragma: allowlist secret
+          TF_VAR_vercel_portfolio_domain: "placeholder.vercel.app"
+        run: |
+          if [ -z "$TF_VAR_github_app_pem_file" ]; then
+            export TF_VAR_github_app_pem_file="$(cat ../../.github/test-fixtures/dummy-app.pem)"
+          fi
+          terraform validate
+
+  # ── Checkov — policy enforcement ──────────────────────────────────────────────
+  # Advisory now. Promote to blocking after reviewing baseline findings.
+  # To suppress a specific false positive: #checkov:skip=CHECK_ID:reason
+  checkov:
+    name: Checkov policy (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: infra/terraform
+          framework: terraform
+          output_format: sarif
+          output_file_path: checkov.sarif
+          # Soft-fail lets the job complete and upload results even when
+          # violations are found. Remove this line to make Checkov blocking.
+          soft_fail: true
+          # Skip checks that are not applicable to this project:
+          #   CKV_TF_1: Module source pinning — we use local modules only
+          skip_check: CKV_TF_1
+
+      - name: Upload Checkov SARIF results
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: checkov.sarif
+          category: checkov
+        if: always()
+
+  # ── tflint — provider-aware lint ─────────────────────────────────────────────
+  # Advisory. Catches deprecated provider arguments, unused variables,
+  # and provider-specific misconfigurations that terraform validate misses.
+  # Plugins configured in infra/terraform/.tflint.hcl.
+  tflint:
+    name: tflint (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: v0.62.0
+
+      - name: Init tflint
+        working-directory: infra/terraform
+        run: tflint --init
+
+      - name: Run tflint — bootstrap
+        working-directory: infra/terraform/bootstrap
+        run: tflint --chdir=. || true
+
+      - name: Run tflint — platform
+        working-directory: infra/terraform/platform
+        run: tflint --chdir=. || true
+
+  # ── tfsec — security misconfiguration scan ────────────────────────────────────
+  # Advisory. Scans for common Terraform security misconfigurations.
+  # Results appear in the Security tab as SARIF annotations.
+  # Promote specific rules to blocking via tfsec config once baseline is reviewed.
+  tfsec:
+    name: tfsec (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      security-events: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Run tfsec
+        uses: aquasecurity/tfsec-sarif-action@v0.1.4
+        with:
+          sarif_file: tfsec.sarif
+          working_directory: infra/terraform
+
+      - name: Upload tfsec SARIF results
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: tfsec.sarif
+          category: tfsec
+        if: github.event_name == 'push'

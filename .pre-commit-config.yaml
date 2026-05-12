@@ -1,0 +1,94 @@
+# Pre-commit hooks for the portfolio-system monorepo.
+#
+# Install pre-commit:
+#   pipx install pre-commit
+#
+# Install hooks (one time):
+#   make hooks
+#
+# Run manually against all files:
+#   pre-commit run --all-files
+#
+# These hooks run automatically on every `git commit`.
+# The terraform hooks only run when files in infra/terraform/** change.
+
+repos:
+  # ── General ────────────────────────────────────────────────────────────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: builder/static/htmx\.min\.js
+      - id: end-of-file-fixer
+        exclude: builder/static/htmx\.min\.js
+      - id: check-yaml
+        args: [--unsafe]   # allows custom YAML tags used in some configs
+      - id: check-json
+        exclude: \.devcontainer/devcontainer\.json
+      - id: check-merge-conflict
+      - id: detect-private-key
+        # Exclude files that contain PEM format strings, variable names, or
+        # documentation — none of these are actual private keys.
+        exclude: |
+          (?x)^(
+            \.github/test-fixtures/dummy-app\.pem|
+            .*\.env\.example|
+            infra/terraform/.*variables\.tf|
+            infra/terraform/docs/.*|
+            builder/internal/github/auth\.go
+          )$
+
+  # ── Terraform ──────────────────────────────────────────────────────────────
+  # Only terraform_fmt runs as a pre-commit hook.
+  #
+  # terraform_validate, terraform_tflint, and terraform_trivy are intentionally
+  # NOT run as pre-commit hooks. They require:
+  #   - Network access (plugin downloads, provider registry)
+  #   - Initialized .terraform directories
+  #   - Provider credentials (platform module)
+  #
+  # These checks run in CI (terraform-ci.yml) where those conditions are met.
+  # Pre-commit hooks must be fast, offline, and stateless.
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.105.0
+    hooks:
+      # terraform fmt — offline, instant, stateless. The only Terraform hook
+      # appropriate for pre-commit in a monorepo with authenticated modules.
+      - id: terraform_fmt
+        args:
+          - --args=-recursive
+
+  # ── Go (builder) ───────────────────────────────────────────────────────────
+  # Uses the local go binary rather than dnephin/pre-commit-golang, which does
+  # not respect the `files` filter and incorrectly runs gofmt against non-Go
+  # files (HTML templates, CSS, Makefiles, etc.) in a monorepo.
+  - repo: local
+    hooks:
+      - id: go-fmt
+        name: go fmt (builder)
+        language: system
+        entry: bash -c 'cd builder && gofmt -l -w $(git diff --cached --name-only --diff-filter=ACM | grep "^builder/.*\.go$" | sed "s|^builder/||" | tr "\n" " ") 2>/dev/null || true'
+        files: ^builder/.*\.go$
+        pass_filenames: false
+
+      - id: go-vet
+        name: go vet (builder)
+        language: system
+        entry: bash -c 'cd builder && go vet ./...'
+        files: ^builder/.*\.go$
+        pass_filenames: false
+
+  # ── Secrets detection ───────────────────────────────────────────────────────
+  # Catches accidentally committed secrets before they reach the remote.
+  # Baseline file tracks known false positives — regenerate with:
+  #   detect-secrets scan > .secrets.baseline
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+        exclude: |
+          (?x)^(
+            \.github/test-fixtures/dummy-app\.pem|
+            .*\.env\.example
+          )$

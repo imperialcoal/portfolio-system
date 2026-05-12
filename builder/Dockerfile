@@ -1,5 +1,5 @@
 # ── Build stage ───────────────────────────────────────────────────────────────
-FROM golang:1.22-alpine AS builder
+FROM golang:1.26-alpine AS builder
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ RUN go mod download
 # Fetch HTMX into static/ — keeps it out of source control but baked into image
 ARG HTMX_VERSION=1.9.12
 RUN curl -sL "https://unpkg.com/htmx.org@${HTMX_VERSION}/dist/htmx.min.js" \
-      -o /tmp/htmx.min.js
+  -o /tmp/htmx.min.js
 
 # Copy source
 COPY . .
@@ -24,7 +24,7 @@ RUN cp /tmp/htmx.min.js static/htmx.min.js
 # Build a statically linked binary.
 # Templates and static files are embedded via //go:embed directives.
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-    go build -ldflags="-w -s" -o /portfolio-builder .
+  go build -ldflags="-w -s" -o /portfolio-builder .
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 FROM scratch

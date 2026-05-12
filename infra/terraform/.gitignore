@@ -1,0 +1,35 @@
+# ── Terraform state ───────────────────────────────────────────────────────────
+# State may contain sensitive output values.
+# Use a remote backend (Terraform Cloud, S3, etc.) for production.
+terraform.tfstate
+terraform.tfstate.backup
+terraform.tfstate.d/
+.terraform.tfstate.lock.info
+
+# ── Provider plugins ──────────────────────────────────────────────────────────
+# .terraform/ contains downloaded provider binaries — never commit these.
+.terraform/
+
+# NOTE: .terraform.lock.hcl is intentionally NOT ignored.
+# The lockfile pins provider checksums and must be committed to git.
+# This is the industry standard. Run `terraform init` to generate it,
+# then commit it alongside your .tf files.
+
+# ── Secret var files — never commit ───────────────────────────────────────────
+# The only .tfvars files committed are *.auto.tfvars with non-secret config.
+# All secrets live in Doppler and are injected via scripts/tf.sh.
+terraform.tfvars
+*.secret.tfvars
+
+# ── Plan files (may contain sensitive values in plaintext) ────────────────────
+*.tfplan
+*.plan
+
+# ── Crash log ─────────────────────────────────────────────────────────────────
+crash.log
+
+# ── Override files ────────────────────────────────────────────────────────────
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json

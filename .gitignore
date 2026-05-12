@@ -17,8 +17,9 @@ out/
 builder/portfolio-builder
 
 # Terraform
+# .terraform/ contains provider binaries — never commit
 infra/terraform/.terraform/
-infra/terraform/.terraform.lock.hcl
+# .terraform.lock.hcl is intentionally NOT ignored — pins provider checksums
 infra/terraform/terraform.tfvars
 infra/terraform/terraform.tfstate
 infra/terraform/terraform.tfstate.backup
@@ -28,8 +29,10 @@ infra/terraform/*.tfplan
 .DS_Store
 Thumbs.db
 
-# Editor
-.vscode/
+# Editor — ignore personal/machine-local settings only
+# .vscode/extensions.json can be committed (team extension recommendations)
+.vscode/settings.json
+.vscode/launch.json
 .idea/
 *.swp
 *.swo
