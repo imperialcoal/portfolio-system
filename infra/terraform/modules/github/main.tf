@@ -33,6 +33,7 @@ resource "github_repository" "portfolio_system" {
 
   topics = ["go", "htmx", "nextjs", "terraform", "portfolio", "railway", "vercel"]
 
+  #checkov:skip=CKV_GIT_1: Intentionally public — this is a portfolio showcase repo
   lifecycle {
     prevent_destroy = true
   }
@@ -55,6 +56,7 @@ resource "github_repository" "portfolio_content" {
 
   topics = ["git-cms", "portfolio", "content"]
 
+  #checkov:skip=CKV_GIT_1: Intentionally public — portfolio content is a public Git CMS
   lifecycle {
     prevent_destroy = true
   }
@@ -75,13 +77,17 @@ resource "github_repository_vulnerability_alerts" "portfolio_content" {
 }
 
 # ── Branches ──────────────────────────────────────────────────────────────────
-# Terraform provisions long-lived branches (main, dev).
-# Feature branches (feature/*, fix/*, chore/*) are created by developers via git.
-
-resource "github_branch" "portfolio_system_dev" {
-  repository = github_repository.portfolio_system.name
-  branch     = "dev"
-}
+# The dev branch is NOT managed by Terraform.
+#
+# Rationale: portfolio-system uses auto_init = false (empty repo). Terraform
+# cannot create a branch before the developer's first push — there is no source
+# commit to branch from. This is a sequencing constraint of empty repo bootstrapping.
+#
+# After your first push to main, run once:
+#   git checkout -b dev && git push -u origin dev && git checkout main
+#
+# Terraform manages branch protection on the dev pattern (below), which applies
+# automatically when the branch is created — no re-apply needed.
 
 # ── Branch protection — portfolio-system ──────────────────────────────────────
 
@@ -96,25 +102,17 @@ resource "github_branch_protection" "portfolio_system_main" {
   require_conversation_resolution = true
   lock_branch                     = false
 
+  #checkov:skip=CKV_GIT_5: Solo project — 0 required reviewers is intentional
   required_pull_request_reviews {
     required_approving_review_count = 0 # solo project — no reviewer requirement
     dismiss_stale_reviews           = true
   }
 }
 
-resource "github_branch_protection" "portfolio_system_dev" {
-  repository_id = github_repository.portfolio_system.node_id
-  pattern       = "dev"
-
-  allows_force_pushes             = false
-  allows_deletions                = false
-  require_signed_commits          = true
-  required_linear_history         = true
-  require_conversation_resolution = true
-  lock_branch                     = false
-
-  depends_on = [github_branch.portfolio_system_dev]
-}
+# github_branch_protection "portfolio_system_dev" intentionally not here.
+# Dev branch and its protection are both managed in platform/main.tf.
+# They live together in platform because platform runs after the first push —
+# the sequencing dependency that makes dev branch creation possible.
 
 # ── Branch protection — portfolio-content ─────────────────────────────────────
 # Only the Railway builder service writes to main via the GitHub App runtime token.

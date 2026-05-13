@@ -23,7 +23,9 @@ output "portfolio_system_default_branch" {
 }
 
 output "portfolio_system_dev_branch" {
-  value = github_branch.portfolio_system_dev.branch
+  # dev branch is created by the developer after first push, not by Terraform.
+  # Hardcoded to "dev" — the branch name is fixed by convention.
+  value = "dev"
 }
 
 output "portfolio_content_repo_name" {

@@ -61,6 +61,7 @@ output "next_steps" {
       # Your push becomes the repo's first commit — clean fast-forward.
 
     Full workflow → infra/terraform/README.md
+    Note: dev branch is created automatically by platform apply.
 
     Next: install Railway + Vercel GitHub Apps, then apply platform.
 

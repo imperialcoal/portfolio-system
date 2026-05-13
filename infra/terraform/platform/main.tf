@@ -21,6 +21,36 @@ locals {
   content_branch    = module.shared.content_repo_branch
 }
 
+# ── Dev branch — portfolio-system ────────────────────────────────────────────
+# The dev branch is created here in platform, not bootstrap.
+#
+# Rationale: bootstrap creates portfolio-system with auto_init = false (empty).
+# An empty repo has no commits, so no branch can be created until after the
+# developer's first push to main. Platform runs after that push, so it has
+# a valid main SHA to branch from.
+#
+# Branch protection on the dev pattern is managed by bootstrap and activates
+# automatically when this branch is created.
+resource "github_branch" "portfolio_system_dev" {
+  repository    = data.terraform_remote_state.bootstrap.outputs.portfolio_system_repo_name
+  branch        = "dev"
+  source_branch = "main"
+}
+
+resource "github_branch_protection" "portfolio_system_dev" {
+  repository_id = data.terraform_remote_state.bootstrap.outputs.portfolio_system_repo_name
+
+  pattern                         = "dev"
+  allows_force_pushes             = false
+  allows_deletions                = false
+  require_signed_commits          = true
+  required_linear_history         = true
+  require_conversation_resolution = true
+  lock_branch                     = false
+
+  depends_on = [github_branch.portfolio_system_dev]
+}
+
 module "railway" {
   source = "../modules/railway"
 
